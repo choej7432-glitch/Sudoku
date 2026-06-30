@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="스도쿠">
+<title>스도쿠</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:        #F0EDE6;
+    --surface:   #FAFAF7;
+    --ink:       #1C1A16;
+    --ink-light: #8A857C;
+    --accent:    #1B4F8A;
+    --accent-lt: #D0E0F2;
+    --same:      #B8CFE8;
+    --hilite:    #E4EDF7;
+    --error:     #B83232;
+    --border-3:  #7A7570;
+    --border-1:  #CCC9C2;
+    --gold:      #B8972A;
+  }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    font-family: -apple-system, 'Helvetica Neue', sans-serif;
+    color: var(--ink);
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-width: 430px;
+    margin: 0 auto;
+    padding: env(safe-area-inset-top, 12px) 0 env(safe-area-inset-bottom, 8px);
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px 6px;
+    flex-shrink: 0;
+  }
+  .h-left h1 {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    line-height: 1;
+  }
+  .h-left .diff-label {
+    font-size: 11px;
+    color: var(--ink-light);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+  .h-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+  }
+  .stats {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .stat { display: flex; align-items: center; gap: 4px; }
+  .stat svg { width: 13px; height: 13px; opacity: 0.55; }
+  .mistakes { color: var(--error); font-weight: 600; }
+  #new-btn {
+    font-size: 12px;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    background: none;
+    border-radius: 6px;
+    padding: 3px 10px;
+    cursor: pointer;
+    font-weight: 500;
+  }
+
+  /* Best record bar */
+  #best-bar {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    padding: 4px 16px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .best-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--ink-light);
+    background: var(--surface);
+    border-radius: 20px;
+    padding: 3px 10px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  .best-item .best-diff {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .best-item .best-time {
+    color: var(--gold);
+    font-weight: 600;
+  }
+  .best-item svg { width: 11px; height: 11px; opacity: 0.6; }
+
+  /* Board */
+  #board-wrap {
+    flex-shrink: 0;
+    padding: 0 10px;
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    grid-template-rows: repeat(9, 1fr);
+    width: 100%;
+    aspect-ratio: 1;
+    background: var(--surface);
+    border-radius: 6px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    overflow: hidden;
+    border: 2px solid var(--border-3);
+  }
+  .cell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    background: transparent;
+    transition: background 0.1s;
+    border-right: 1px solid var(--border-1);
+    border-bottom: 1px solid var(--border-1);
+  }
+  .cell:nth-child(3n) { border-right: 2px solid var(--border-3); }
+  .cell:nth-child(9n) { border-right: none; }
+  .cell:nth-child(n+19):nth-child(-n+27),
+  .cell:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid var(--border-3); }
+  .cell:nth-child(n+73):nth-child(-n+81) { border-bottom: none; }
+  .cell.hilite   { background: var(--hilite); }
+  .cell.same-num { background: var(--same); }
+  .cell.selected { background: var(--accent-lt) !important; }
+  .cell-num {
+    font-size: clamp(14px, 4.5vw, 22px);
+    font-weight: 600;
+    font-family: 'Georgia', serif;
+    color: var(--ink);
+    pointer-events: none;
+    line-height: 1;
+  }
+  .cell-num.user  { color: var(--accent); font-family: -apple-system, sans-serif; font-weight: 500; }
+  .cell-num.error { color: var(--error); }
+  .notes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    width: 90%; height: 90%;
+    pointer-events: none;
+  }
+  .note-digit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(7px, 2vw, 10px);
+    color: var(--ink-light);
+    font-family: 'Courier New', monospace;
+    line-height: 1;
+  }
+
+  .flex-gap { flex: 1; }
+
+  /* Numpad */
+  #numpad {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    gap: 5px;
+    padding: 0 10px;
+    flex-shrink: 0;
+  }
+  .num-btn {
+    background: var(--surface);
+    border: none;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 0 5px;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.07);
+    transition: transform 0.08s, background 0.08s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .num-btn:active { transform: scale(0.93); background: var(--accent-lt); }
+  .num-btn.depleted { opacity: 0.3; pointer-events: none; }
+  .num-main {
+    font-size: clamp(18px, 5.5vw, 26px);
+    font-weight: 600;
+    color: var(--ink);
+    line-height: 1;
+  }
+  .num-remain {
+    font-size: 9px;
+    color: var(--ink-light);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Controls */
+  #controls {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    padding: 0 10px;
+    flex-shrink: 0;
+  }
+  .ctrl-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    background: var(--surface);
+    border: none;
+    border-radius: 10px;
+    padding: 9px 20px;
+    cursor: pointer;
+    font-size: 11px;
+    color: var(--ink-light);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    transition: background 0.1s, color 0.1s;
+    min-width: 80px;
+  }
+  .ctrl-btn svg { width: 20px; height: 20px; }
+  .ctrl-btn.active {
+    background: rgba(27,79,138,0.12);
+    color: var(--accent);
+    border: 1px solid rgba(27,79,138,0.3);
+  }
+  .ctrl-btn:active { transform: scale(0.95); }
+
+  /* Modal */
+  .modal-bg {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.45);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .modal-bg.show { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--bg);
+    border-radius: 18px;
+    padding: 28px 24px;
+    width: 280px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+    transform: scale(0.9);
+    transition: transform 0.2s;
+  }
+  .modal-bg.show .modal { transform: scale(1); }
+  .modal h2 { font-size: 20px; text-align: center; margin-bottom: 20px; font-weight: 700; }
+  .diff-btns { display: flex; flex-direction: column; gap: 10px; }
+  .diff-btn {
+    background: var(--surface);
+    border: 1.5px solid var(--border-1);
+    border-radius: 10px;
+    padding: 14px;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s, background 0.15s;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .diff-btn:active { border-color: var(--accent); background: var(--hilite); }
+  .diff-btn .best-in-modal {
+    font-size: 11px;
+    color: var(--gold);
+    font-weight: 600;
+  }
+  .cancel-btn {
+    margin-top: 12px;
+    width: 100%;
+    background: none;
+    border: none;
+    font-size: 14px;
+    color: var(--ink-light);
+    cursor: pointer;
+    padding: 8px;
+    text-align: center;
+  }
+
+  /* Complete */
+  #complete {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.5);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 200;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  #complete.show { opacity: 1; pointer-events: all; }
+  .complete-card {
+    background: var(--bg);
+    border-radius: 20px;
+    padding: 32px 28px;
+    text-align: center;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.3);
+    transform: scale(0.85);
+    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    min-width: 280px;
+  }
+  #complete.show .complete-card { transform: scale(1); }
+  .complete-emoji { font-size: 48px; margin-bottom: 10px; }
+  .complete-title { font-size: 28px; font-weight: 700; margin-bottom: 18px; }
+  .complete-stats { display: flex; gap: 20px; justify-content: center; margin-bottom: 16px; }
+  .c-stat { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .c-stat .val { font-size: 20px; font-weight: 600; color: var(--accent); }
+  .c-stat .lbl { font-size: 11px; color: var(--ink-light); }
+  .new-record {
+    font-size: 13px;
+    color: var(--gold);
+    font-weight: 600;
+    margin-bottom: 16px;
+    min-height: 20px;
+  }
+  .complete-new {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    padding: 13px 40px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="h-left">
+      <h1>스도쿠</h1>
+      <div class="diff-label" id="diff-label">보통</div>
+    </div>
+    <div class="h-right">
+      <div class="stats">
+        <div class="stat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span id="timer">00:00</span>
+        </div>
+        <div class="stat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+          <span id="mistake-count" class="mistakes">0</span>
+        </div>
+      </div>
+      <button id="new-btn">새 게임</button>
+    </div>
+  </header>
+
+  <div id="best-bar"></div>
+
+  <div id="board-wrap">
+    <div id="board"></div>
+  </div>
+
+  <div class="flex-gap"></div>
+
+  <div id="numpad"></div>
+  <div style="height:8px;flex-shrink:0;"></div>
+  <div id="controls">
+    <button class="ctrl-btn" id="erase-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 20H7L3 16l10-10 7 7-1.5 1.5"/><path d="M6.5 17.5l5-5"/></svg>
+      지우기
+    </button>
+    <button class="ctrl-btn" id="note-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      메모
+    </button>
+  </div>
+  <div style="height:8px;flex-shrink:0;"></div>
+</div>
+
+<!-- Modal -->
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <h2>새 게임</h2>
+    <div class="diff-btns">
+      <button class="diff-btn" data-diff="easy">쉬움<span class="best-in-modal" id="best-easy"></span></button>
+      <button class="diff-btn" data-diff="medium">보통<span class="best-in-modal" id="best-medium"></span></button>
+      <button class="diff-btn" data-diff="hard">어려움<span class="best-in-modal" id="best-hard"></span></button>
+    </div>
+    <button class="cancel-btn" id="modal-cancel">취소</button>
+  </div>
+</div>
+
+<!-- Complete -->
+<div id="complete">
+  <div class="complete-card">
+    <div class="complete-emoji">🎉</div>
+    <div class="complete-title">완성!</div>
+    <div class="complete-stats">
+      <div class="c-stat"><span class="val" id="c-time">--</span><span class="lbl">시간</span></div>
+      <div class="c-stat"><span class="val" id="c-mistakes">--</span><span class="lbl">실수</span></div>
+      <div class="c-stat"><span class="val" id="c-diff">--</span><span class="lbl">난이도</span></div>
+    </div>
+    <div class="new-record" id="new-record"></div>
+    <button class="complete-new" id="complete-new">새 게임</button>
+  </div>
+</div>
+
+<script>
+// ── Best Records (localStorage) ────────────────────────────────
+const STORAGE_KEY = 'sudoku_best';
+
+function loadBests() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+  } catch { return {}; }
+}
+
+function saveBest(diff, seconds) {
+  const bests = loadBests();
+  const isNew = !bests[diff] || seconds < bests[diff];
+  if (isNew) {
+    bests[diff] = seconds;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(bests));
+  }
+  return isNew;
+}
+
+function fmtTime(s) {
+  if (!s) return '--';
+  const m = Math.floor(s / 60).toString().padStart(2,'0');
+  const sec = (s % 60).toString().padStart(2,'0');
+  return `${m}:${sec}`;
+}
+
+function renderBestBar() {
+  const bests = loadBests();
+  const bar = document.getElementById('best-bar');
+  const diffs = [{k:'easy',l:'쉬움'},{k:'medium',l:'보통'},{k:'hard',l:'어려움'}];
+  bar.innerHTML = diffs.map(d => {
+    const t = bests[d.k];
+    if (!t) return '';
+    return `<div class="best-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+      <span class="best-diff">${d.l}</span>
+      <span class="best-time">${fmtTime(t)}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderBestInModal() {
+  const bests = loadBests();
+  ['easy','medium','hard'].forEach(d => {
+    const el = document.getElementById('best-' + d);
+    el.textContent = bests[d] ? '🏆 ' + fmtTime(bests[d]) : '';
+  });
+}
+
+// ── Sudoku Engine ──────────────────────────────────────────────
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function canPlace(g, r, c, n) {
+  for (let i = 0; i < 9; i++)
+    if (g[r][i] === n || g[i][c] === n) return false;
+  const br = Math.floor(r/3)*3, bc = Math.floor(c/3)*3;
+  for (let dr = 0; dr < 3; dr++)
+    for (let dc = 0; dc < 3; dc++)
+      if (g[br+dr][bc+dc] === n) return false;
+  return true;
+}
+
+function solve(g) {
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      if (g[r][c] !== 0) continue;
+      const nums = shuffle([1,2,3,4,5,6,7,8,9]);
+      for (const n of nums) {
+        if (canPlace(g, r, c, n)) {
+          g[r][c] = n;
+          if (solve(g)) return true;
+          g[r][c] = 0;
+        }
+      }
+      return false;
+    }
+  }
+  return true;
+}
+
+function generateSolution() {
+  const g = Array.from({length:9}, () => Array(9).fill(0));
+  solve(g);
+  return g;
+}
+
+const CLUES = { easy:45, medium:32, hard:24 };
+
+function buildPuzzle(sol, diff) {
+  const cells = sol.map(r => [...r]);
+  const fixed  = Array.from({length:9}, () => Array(9).fill(false));
+  const notes  = Array.from({length:9}, () => Array.from({length:9}, () => Array(9).fill(false)));
+  const pos = shuffle([...Array(81).keys()]);
+  const rem = 81 - CLUES[diff];
+  for (let i = 0; i < rem; i++) {
+    const r = Math.floor(pos[i]/9), c = pos[i]%9;
+    cells[r][c] = 0;
+  }
+  for (let r = 0; r < 9; r++)
+    for (let c = 0; c < 9; c++)
+      fixed[r][c] = cells[r][c] !== 0;
+  return { cells, fixed, notes };
+}
+
+// ── State ──────────────────────────────────────────────────────
+let solution, board, selected, noteMode, mistakes, elapsed, timerID, difficulty, complete;
+
+function newGame(diff) {
+  difficulty = diff || 'medium';
+  solution   = generateSolution();
+  board      = buildPuzzle(solution, difficulty);
+  selected   = null;
+  noteMode   = false;
+  mistakes   = 0;
+  elapsed    = 0;
+  complete   = false;
+
+  clearInterval(timerID);
+  timerID = setInterval(() => { elapsed++; updateTimer(); }, 1000);
+
+  document.getElementById('diff-label').textContent = {easy:'쉬움',medium:'보통',hard:'어려움'}[difficulty];
+  document.getElementById('note-btn').classList.remove('active');
+  document.getElementById('complete').classList.remove('show');
+  renderBestBar();
+  render();
+}
+
+// ── Render ─────────────────────────────────────────────────────
+function render() { renderBoard(); renderNumpad(); updateMistakes(); }
+
+function renderBoard() {
+  const boardEl = document.getElementById('board');
+  boardEl.innerHTML = '';
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.r = r; cell.dataset.c = c;
+      if (selected) {
+        const [sr, sc] = selected;
+        if (sr===r && sc===c) {
+          cell.classList.add('selected');
+        } else if (sr===r || sc===c || (Math.floor(sr/3)===Math.floor(r/3) && Math.floor(sc/3)===Math.floor(c/3))) {
+          cell.classList.add('hilite');
+          if (board.cells[sr][sc]!==0 && board.cells[r][c]===board.cells[sr][sc])
+            cell.classList.add('same-num');
+        } else if (board.cells[sr][sc]!==0 && board.cells[r][c]===board.cells[sr][sc]) {
+          cell.classList.add('same-num');
+        }
+      }
+      const v = board.cells[r][c];
+      if (v !== 0) {
+        const span = document.createElement('span');
+        span.className = 'cell-num';
+        span.textContent = v;
+        if (!board.fixed[r][c])
+          span.classList.add(v !== solution[r][c] ? 'error' : 'user');
+        cell.appendChild(span);
+      } else {
+        const na = board.notes[r][c];
+        if (na.some(Boolean)) {
+          const ng = document.createElement('div');
+          ng.className = 'notes';
+          for (let n = 0; n < 9; n++) {
+            const nd = document.createElement('div');
+            nd.className = 'note-digit';
+            nd.textContent = na[n] ? (n+1) : '';
+            ng.appendChild(nd);
+          }
+          cell.appendChild(ng);
+        }
+      }
+      cell.addEventListener('pointerdown', onCellTap);
+      boardEl.appendChild(cell);
+    }
+  }
+}
+
+function renderNumpad() {
+  const pad = document.getElementById('numpad');
+  pad.innerHTML = '';
+  for (let n = 1; n <= 9; n++) {
+    const placed = board.cells.flat().filter(v => v===n).length;
+    const remain = Math.max(0, 9-placed);
+    const btn = document.createElement('button');
+    btn.className = 'num-btn' + (remain===0 ? ' depleted' : '');
+    btn.innerHTML = `<span class="num-main">${n}</span><span class="num-remain">${remain}</span>`;
+    btn.addEventListener('pointerdown', () => inputNum(n));
+    pad.appendChild(btn);
+  }
+}
+
+function updateTimer() {
+  document.getElementById('timer').textContent = fmtTime(elapsed);
+}
+
+function updateMistakes() {
+  const el = document.getElementById('mistake-count');
+  el.textContent = mistakes;
+  el.style.color = mistakes > 0 ? 'var(--error)' : 'var(--ink-light)';
+}
+
+// ── Input ──────────────────────────────────────────────────────
+function onCellTap(e) {
+  e.preventDefault();
+  const r = +e.currentTarget.dataset.r, c = +e.currentTarget.dataset.c;
+  selected = (selected && selected[0]===r && selected[1]===c) ? null : [r, c];
+  renderBoard();
+}
+
+function inputNum(n) {
+  if (!selected || complete) return;
+  const [r, c] = selected;
+  if (board.fixed[r][c]) return;
+  if (noteMode) {
+    board.notes[r][c][n-1] = !board.notes[r][c][n-1];
+    board.cells[r][c] = 0;
+  } else {
+    board.cells[r][c] = n;
+    board.notes[r][c].fill(false);
+    if (n !== solution[r][c]) mistakes++;
+    checkComplete();
+  }
+  render();
+}
+
+function erase() {
+  if (!selected || complete) return;
+  const [r, c] = selected;
+  if (board.fixed[r][c]) return;
+  board.cells[r][c] = 0;
+  board.notes[r][c].fill(false);
+  render();
+}
+
+function checkComplete() {
+  for (let r = 0; r < 9; r++)
+    for (let c = 0; c < 9; c++)
+      if (board.cells[r][c] !== solution[r][c]) return;
+  complete = true;
+  clearInterval(timerID);
+  setTimeout(showComplete, 400);
+}
+
+function showComplete() {
+  const isNew = saveBest(difficulty, elapsed);
+  const bests = loadBests();
+
+  document.getElementById('c-time').textContent = fmtTime(elapsed);
+  document.getElementById('c-mistakes').textContent = mistakes + '회';
+  document.getElementById('c-diff').textContent = {easy:'쉬움',medium:'보통',hard:'어려움'}[difficulty];
+  document.getElementById('new-record').textContent = isNew ? '🏆 신기록!' : `최고기록 ${fmtTime(bests[difficulty])}`;
+  document.getElementById('complete').classList.add('show');
+  renderBestBar();
+}
+
+// ── Modal ──────────────────────────────────────────────────────
+function openModal() {
+  clearInterval(timerID);
+  renderBestInModal();
+  document.getElementById('modal').classList.add('show');
+}
+function closeModal() {
+  document.getElementById('modal').classList.remove('show');
+  if (!complete)
+    timerID = setInterval(() => { elapsed++; updateTimer(); }, 1000);
+}
+
+// ── Events ─────────────────────────────────────────────────────
+document.getElementById('new-btn').addEventListener('click', openModal);
+document.getElementById('modal-cancel').addEventListener('click', closeModal);
+document.getElementById('modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal')) closeModal();
+});
+document.querySelectorAll('.diff-btn').forEach(btn => {
+  btn.addEventListener('click', () => { closeModal(); newGame(btn.dataset.diff); });
+});
+document.getElementById('erase-btn').addEventListener('click', erase);
+document.getElementById('note-btn').addEventListener('click', () => {
+  noteMode = !noteMode;
+  document.getElementById('note-btn').classList.toggle('active', noteMode);
+});
+document.getElementById('complete-new').addEventListener('click', openModal);
+
+document.addEventListener('keydown', e => {
+  if (e.key>='1' && e.key<='9') inputNum(+e.key);
+  if (e.key==='0'||e.key==='Backspace'||e.key==='Delete') erase();
+  if (e.key==='n'||e.key==='N') {
+    noteMode = !noteMode;
+    document.getElementById('note-btn').classList.toggle('active', noteMode);
+  }
+  if (selected) {
+    const [r,c] = selected;
+    const mv = {ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]};
+    if (mv[e.key]) {
+      e.preventDefault();
+      const [dr,dc] = mv[e.key];
+      selected = [Math.max(0,Math.min(8,r+dr)), Math.max(0,Math.min(8,c+dc))];
+      renderBoard();
+    }
+  }
+});
+
+// ── Start ──────────────────────────────────────────────────────
+renderBestBar();
+newGame('medium');
+</script>
+</body>
+</html>
