@@ -175,10 +175,11 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: clamp(7px, 2vw, 10px);
+    font-size: clamp(9px, 2.8vw, 13px);
     color: var(--ink-light);
     font-family: 'Courier New', monospace;
     line-height: 1;
+    font-weight: 600;
   }
 
   .flex-gap { flex: 1; }
@@ -402,9 +403,11 @@
   <div class="modal">
     <h2>새 게임</h2>
     <div class="diff-btns">
+      <button class="diff-btn" data-diff="beginner">입문<span class="best-in-modal" id="best-beginner"></span></button>
       <button class="diff-btn" data-diff="easy">쉬움<span class="best-in-modal" id="best-easy"></span></button>
       <button class="diff-btn" data-diff="medium">보통<span class="best-in-modal" id="best-medium"></span></button>
       <button class="diff-btn" data-diff="hard">어려움<span class="best-in-modal" id="best-hard"></span></button>
+      <button class="diff-btn" data-diff="expert">전문가<span class="best-in-modal" id="best-expert"></span></button>
     </div>
     <button class="cancel-btn" id="modal-cancel">취소</button>
   </div>
@@ -455,7 +458,7 @@ function fmtTime(s) {
 function renderBestBar() {
   const bests = loadBests();
   const bar = document.getElementById('best-bar');
-  const diffs = [{k:'easy',l:'쉬움'},{k:'medium',l:'보통'},{k:'hard',l:'어려움'}];
+  const diffs = [{k:'beginner',l:'입문'},{k:'easy',l:'쉬움'},{k:'medium',l:'보통'},{k:'hard',l:'어려움'},{k:'expert',l:'전문가'}];
   bar.innerHTML = diffs.map(d => {
     const t = bests[d.k];
     if (!t) return '';
@@ -469,7 +472,7 @@ function renderBestBar() {
 
 function renderBestInModal() {
   const bests = loadBests();
-  ['easy','medium','hard'].forEach(d => {
+  ['beginner','easy','medium','hard','expert'].forEach(d => {
     const el = document.getElementById('best-' + d);
     el.textContent = bests[d] ? '🏆 ' + fmtTime(bests[d]) : '';
   });
@@ -518,7 +521,8 @@ function generateSolution() {
   return g;
 }
 
-const CLUES = { easy:45, medium:32, hard:24 };
+// 클루 수 (많을수록 쉬움) — 5단계
+const CLUES = { beginner:50, easy:40, medium:36, hard:28, expert:22 };
 
 function buildPuzzle(sol, diff) {
   const cells = sol.map(r => [...r]);
@@ -552,7 +556,7 @@ function newGame(diff) {
   clearInterval(timerID);
   timerID = setInterval(() => { elapsed++; updateTimer(); }, 1000);
 
-  document.getElementById('diff-label').textContent = {easy:'쉬움',medium:'보통',hard:'어려움'}[difficulty];
+  document.getElementById('diff-label').textContent = {beginner:'입문',easy:'쉬움',medium:'보통',hard:'어려움',expert:'전문가'}[difficulty];
   document.getElementById('note-btn').classList.remove('active');
   document.getElementById('complete').classList.remove('show');
   renderBestBar();
@@ -682,7 +686,7 @@ function showComplete() {
 
   document.getElementById('c-time').textContent = fmtTime(elapsed);
   document.getElementById('c-mistakes').textContent = mistakes + '회';
-  document.getElementById('c-diff').textContent = {easy:'쉬움',medium:'보통',hard:'어려움'}[difficulty];
+  document.getElementById('c-diff').textContent = {beginner:'입문',easy:'쉬움',medium:'보통',hard:'어려움',expert:'전문가'}[difficulty];
   document.getElementById('new-record').textContent = isNew ? '🏆 신기록!' : `최고기록 ${fmtTime(bests[difficulty])}`;
   document.getElementById('complete').classList.add('show');
   renderBestBar();
@@ -740,7 +744,7 @@ document.addEventListener('keydown', e => {
 
 // ── Start ──────────────────────────────────────────────────────
 renderBestBar();
-newGame('medium');
+newGame('easy');
 </script>
 </body>
 </html>
