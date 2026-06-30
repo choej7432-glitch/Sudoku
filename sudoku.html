@@ -694,20 +694,23 @@ function openModal() {
   renderBestInModal();
   document.getElementById('modal').classList.add('show');
 }
-function closeModal() {
+function closeModal(resume) {
   document.getElementById('modal').classList.remove('show');
-  if (!complete)
+  if (resume && !complete)
     timerID = setInterval(() => { elapsed++; updateTimer(); }, 1000);
 }
 
 // ── Events ─────────────────────────────────────────────────────
 document.getElementById('new-btn').addEventListener('click', openModal);
-document.getElementById('modal-cancel').addEventListener('click', closeModal);
+document.getElementById('modal-cancel').addEventListener('click', () => closeModal(true));
 document.getElementById('modal').addEventListener('click', e => {
-  if (e.target === document.getElementById('modal')) closeModal();
+  if (e.target === document.getElementById('modal')) closeModal(true);
 });
 document.querySelectorAll('.diff-btn').forEach(btn => {
-  btn.addEventListener('click', () => { closeModal(); newGame(btn.dataset.diff); });
+  btn.addEventListener('click', () => {
+    closeModal(false);
+    newGame(btn.dataset.diff);
+  });
 });
 document.getElementById('erase-btn').addEventListener('click', erase);
 document.getElementById('note-btn').addEventListener('click', () => {
