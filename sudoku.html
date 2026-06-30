@@ -165,32 +165,21 @@
   .cell-num.user  { color: var(--accent); font-family: -apple-system, sans-serif; font-weight: 500; }
   .cell-num.error { color: var(--error); }
   .notes {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 1px;
-    width: 92%; height: 92%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    width: 90%; height: 90%;
     pointer-events: none;
   }
-  /* 개수별 크기 */
-  .notes.n1 .note-digit  { font-size: clamp(13px, 4vw, 20px); font-weight: 700; color: var(--accent); }
-  .notes.n2 .note-digit  { font-size: clamp(11px, 3.4vw, 17px); font-weight: 700; color: var(--accent); }
-  .notes.n3 .note-digit  { font-size: clamp(10px, 3vw, 15px); font-weight: 600; }
-  .notes.n4 .note-digit  { font-size: clamp(9px, 2.6vw, 13px); font-weight: 600; }
-  .notes.n5 .note-digit,
-  .notes.n6 .note-digit  { font-size: clamp(8px, 2.3vw, 11px); font-weight: 500; }
-  .notes.n7 .note-digit,
-  .notes.n8 .note-digit,
-  .notes.n9 .note-digit  { font-size: clamp(7px, 2vw, 10px); font-weight: 500; }
   .note-digit {
     display: flex;
     align-items: center;
     justify-content: center;
+    font-size: clamp(9px, 2.8vw, 13px);
     color: var(--ink-light);
     font-family: 'Courier New', monospace;
     line-height: 1;
-    padding: 0 1px;
+    font-weight: 600;
   }
 
   .flex-gap { flex: 1; }
@@ -623,14 +612,13 @@ function renderBoard() {
         cell.appendChild(span);
       } else {
         const na = board.notes[r][c];
-        const activeNotes = na.map((on, i) => on ? i+1 : null).filter(Boolean);
-        if (activeNotes.length > 0) {
+        if (na.some(Boolean)) {
           const ng = document.createElement('div');
-          ng.className = `notes n${activeNotes.length}`;
-          for (const num of activeNotes) {
+          ng.className = 'notes';
+          for (let n = 0; n < 9; n++) {
             const nd = document.createElement('div');
             nd.className = 'note-digit';
-            nd.textContent = num;
+            nd.textContent = na[n] ? (n+1) : '';
             ng.appendChild(nd);
           }
           cell.appendChild(ng);
@@ -765,6 +753,7 @@ document.getElementById('modal').addEventListener('click', e => {
 });
 document.querySelectorAll('.diff-btn').forEach(btn => {
   btn.addEventListener('click', () => {
+    document.getElementById('complete').classList.remove('show');
     closeModal(false);
     newGame(btn.dataset.diff);
   });
