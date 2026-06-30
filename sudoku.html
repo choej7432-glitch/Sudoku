@@ -748,16 +748,20 @@ function closeModal(resume) {
 // ── Events ─────────────────────────────────────────────────────
 document.getElementById('new-btn').addEventListener('click', openModal);
 document.getElementById('modal-cancel').addEventListener('click', () => closeModal(true));
+
+// 이벤트 위임: 모달 자체에 달아서 버튼 재생성돼도 항상 작동
 document.getElementById('modal').addEventListener('click', e => {
+  const btn = e.target.closest('.diff-btn');
+  if (btn) {
+    document.getElementById('complete').classList.remove('show');
+    document.getElementById('modal').classList.remove('show');
+    complete = false;
+    newGame(btn.dataset.diff);
+    return;
+  }
   if (e.target === document.getElementById('modal')) closeModal(true);
 });
-document.querySelectorAll('.diff-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.getElementById('complete').classList.remove('show');
-    closeModal(false);
-    newGame(btn.dataset.diff);
-  });
-});
+
 document.getElementById('erase-btn').addEventListener('click', erase);
 document.getElementById('note-btn').addEventListener('click', () => {
   noteMode = !noteMode;
